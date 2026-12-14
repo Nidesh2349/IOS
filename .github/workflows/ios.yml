@@ -1,1 +1,42 @@
+name: iOS screenshot
+on: workflow_dispatch
 
+jobs:
+  screenshot:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app for the iPhone Simulator
+        run: |
+          mkdir WarGame.app
+          xcrun -sdk iphonesimulator swiftc -parse-as-library \
+            -target arm64-apple-ios17.0-simulator \
+            ContentView.swift WarGameApp.swift -o WarGame.app/WarGame
+          cat > WarGame.app/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>WarGame</string>
+            <key>CFBundleIdentifier</key><string>com.example.wargame</string>
+            <key>CFBundleName</key><string>WarGame</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>UILaunchScreen</key><dict/>
+          </dict></plist>
+          PLIST
+
+      - name: Run it and take a screenshot
+        run: |
+          UDID=$(xcrun simctl list devices available | grep 'iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" WarGame.app
+          xcrun simctl launch "$UDID" com.example.wargame
+          sleep 20
+          xcrun simctl io "$UDID" screenshot iphone.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-screenshot
+          path: iphone.png
