@@ -3,7 +3,7 @@ on: workflow_dispatch
 
 jobs:
   screenshot:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -11,7 +11,7 @@ jobs:
         run: |
           mkdir WarGame.app
           xcrun -sdk iphonesimulator swiftc -parse-as-library \
-            -target arm64-apple-ios17.0-simulator \
+                        -target x86_64-apple-ios17.0-simulator \
             ContentView.swift WarGameApp.swift -o WarGame.app/WarGame
           cat > WarGame.app/Info.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
