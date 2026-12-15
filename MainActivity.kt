@@ -1,110 +1,97 @@
-name: Android screenshot
-on: workflow_dispatch
+package com.example.wargame
 
-jobs:
-  screenshot:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme { CardWar() } }
+    }
+}
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+@Composable
+fun CardWar() {
+    // Cards are numbered 0 to 51
+    var playerCard by rememberSaveable { mutableIntStateOf(0) }
+    var cpuCard by rememberSaveable { mutableIntStateOf(14) }
+    var playerScore by rememberSaveable { mutableIntStateOf(0) }
+    var cpuScore by rememberSaveable { mutableIntStateOf(0) }
 
-      - name: Create the Android project
-        run: |
-          mkdir -p app/src/main/java/com/example/wargame
-          cp MainActivity.kt app/src/main/java/com/example/wargame/
+    fun deal() {
+        // Pick two different cards
+        val cards = (0 until 52).shuffled()
+        playerCard = cards[0]
+        cpuCard = cards[1]
 
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositories { google(); mavenCentral() }
-          }
-          include ':app'
-          EOF
+        // Higher rank wins, a tie gives no point
+        if (playerCard % 13 > cpuCard % 13) playerScore++
+        else if (cpuCard % 13 > playerCard % 13) cpuScore++
+    }
 
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
-              id 'org.jetbrains.kotlin.plugin.compose' version '2.0.21' apply false
-          }
-          EOF
+    Column(
+        // Change the background colour here
+        modifier = Modifier.fillMaxSize().background(Color(0xFF142147)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterVertically)
+    ) {
+        Text("Card War", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
 
-          echo "android.useAndroidX=true" > gradle.properties
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            PlayingCard(playerCard)
+            PlayingCard(cpuCard)
+        }
 
-          cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-              id 'org.jetbrains.kotlin.plugin.compose'
-          }
-          android {
-              namespace 'com.example.wargame'
-              compileSdk 35
-              defaultConfig {
-                  applicationId 'com.example.wargame'
-                  minSdk 24
-                  targetSdk 34
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions { jvmTarget = '17' }
-              buildFeatures { compose true }
-          }
-          dependencies {
-              implementation platform('androidx.compose:compose-bom:2024.12.01')
-              implementation 'androidx.compose.material3:material3'
-              implementation 'androidx.activity:activity-compose:1.9.3'
-          }
-          EOF
+        Button(
+            onClick = { deal() },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9500))
+        ) {
+            Text("Deal", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
 
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application android:label="Card War"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+        Row(horizontalArrangement = Arrangement.spacedBy(80.dp)) {
+            Score("Player", playerScore)
+            Score("CPU", cpuScore)
+        }
+    }
+}
 
-      - name: Build the app
-        run: gradle assembleDebug
+@Composable
+fun PlayingCard(number: Int) {
+    val ranks = listOf("2","3","4","5","6","7","8","9","10","J","Q","K","A")
+    val suits = listOf("\u2660\uFE0E", "\u2665\uFE0E", "\u2666\uFE0E", "\u2663\uFE0E")
+    val suit = number / 13
+    val color = if (suit == 1 || suit == 2) Color.Red else Color.Black
 
-      - name: Speed up the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+    Column(
+        modifier = Modifier
+            .size(130.dp, 190.dp)   // card size
+            .background(Color.White, RoundedCornerShape(12.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(ranks[number % 13], color = color, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+        Text(suits[suit], color = color, fontSize = 48.sp)
+    }
+}
 
-      - name: Run it and take a screenshot
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          profile: pixel_6
-          script: |
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n com.example.wargame/.MainActivity
-            sleep 30
-            adb exec-out screencap -p > android.png
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-screenshot
-          path: android.png
+@Composable
+fun Score(name: String, points: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(name, color = Color.White, fontSize = 18.sp)
+        Text("$points", color = Color.White, fontSize = 34.sp)
+    }
+}
